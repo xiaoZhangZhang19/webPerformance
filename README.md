@@ -28,7 +28,7 @@ npm start
 
 打开 http://127.0.0.1:4173 。
 
-- **跑全部页面**：测量下面 13 个页面。页面之间间隔 45 秒，全量大约 20 分钟。
+- **跑全部页面**：测量下面 12 个页面。页面之间间隔 45 秒，全量大约 20 分钟。
 - **跑这一页**：只测选中的页面。
 - 测量过程中可以 **停止**。
 - 结束后可以 **查看报告**（Lighthouse 原生页面）或 **下载 HTML**。刚跑完的报告保存在当前浏览器里，分数、查看和下载都用这一份，刷新后还在。
@@ -67,12 +67,11 @@ ONLY="Swap,Margin" FORCE=1 npm run lighthouse
 | Vaults | https://app.cetus.zone/vaults |
 | xCETUS | https://app.cetus.zone/xCetus |
 | Stats | https://app.cetus.zone/stats |
-| Mayan | https://app.cetus.zone/cross-swap/mayan |
 
 ## 部署到 Vercel
 
 代码推到 GitHub 后，在 Vercel 里导入这个仓库。框架选 Other，Build Command 用 `node build-site.mjs`，不要另外设置 Output Directory。安装命令保持仓库里的 `vercel.json`。
 
-部署完成后，页面上的 **跑全部页面** 和 **跑这一页** 会在 Vercel 的 Chrome 里测量，网络是 Vercel 的，不是访问者自己的网络。浏览器会一直等待这次测量，日志在结束前持续更新。跑完的 HTML 保存在当前浏览器里，分数、查看和下载都用这次的结果，不会退回部署时的旧报告。单页一般可以跑完。全部 13 页大约 20 分钟，平台单次运行上限是 300 秒，全量可能被中途切断。要得到自己网络下的结果，仍在本机执行 `npm start`。
+部署完成后，页面上的 **跑全部页面** 和 **跑这一页** 会在 Vercel 的 Chrome 里测量，网络是 Vercel 的，不是访问者自己的网络。浏览器会一直等待这次测量，日志在结束前持续更新。跑完的 HTML 保存在当前浏览器里，分数、查看和下载都用这次的结果，不会退回部署时的旧报告。单页一般可以跑完。全部 12 页大约 20 分钟，平台单次运行上限是 300 秒，全量可能被中途切断。要得到自己网络下的结果，仍在本机执行 `npm start`。
 
 新代码需要重新部署后才会生效。`results/lighthouse-profile/` 不会上传。

@@ -26,7 +26,6 @@ const pages = [
   ["Vaults", "https://app.cetus.zone/vaults"],
   ["xCETUS", "https://app.cetus.zone/xCetus"],
   ["Stats", "https://app.cetus.zone/stats"],
-  ["Mayan", "https://app.cetus.zone/cross-swap/mayan"],
 ];
 
 const only = new Set(

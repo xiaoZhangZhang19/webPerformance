@@ -287,31 +287,6 @@
       "dom": 1452,
       "title": "Cetus - Empower liquidity. Built for DeFi.",
       "attempts": 1
-    },
-    {
-      "name": "Mayan",
-      "url": "https://app.cetus.zone/cross-swap/mayan",
-      "finalUrl": "https://app.cetus.zone/cross-swap/mayan?fromChain=1&toChain=1999&fromToken=0x0000000000000000000000000000000000000000&toToken=0x2%3A%3Asui%3A%3ASUI",
-      "status": 200,
-      "termsClosed": true,
-      "elapsedMs": 16959,
-      "ttfb": 559,
-      "fcp": 11636,
-      "dcl": 11111,
-      "load": 14116,
-      "lcp": 12604,
-      "lcpLabel": "Cross-Chain Swap 1% You Pay Connect Wallet ETH Ethereum 0.0 HALF MAX You Receive",
-      "cls": 0.001,
-      "resources": 217,
-      "transfer": 4136176,
-      "decoded": 12305839,
-      "hiddenTransfer": 25,
-      "jsCount": 181,
-      "jsTransfer": 3580721,
-      "jsDecoded": 11695799,
-      "preload": 150,
-      "dom": 826,
-      "title": "Cetus - Empower liquidity. Built for DeFi."
     }
   ]
 }

@@ -15,7 +15,6 @@ export const pages = [
   { name: "Vaults", fileName: "vaults.html", url: "https://app.cetus.zone/vaults" },
   { name: "xCETUS", fileName: "xcetus.html", url: "https://app.cetus.zone/xCetus" },
   { name: "Stats", fileName: "stats.html", url: "https://app.cetus.zone/stats" },
-  { name: "Mayan", fileName: "mayan.html", url: "https://app.cetus.zone/cross-swap/mayan" },
 ];
 
 const sourceDir = path.resolve("results/lighthouse");
