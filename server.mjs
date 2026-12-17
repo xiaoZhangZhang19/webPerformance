@@ -59,7 +59,7 @@ function startRun(target) {
   state.startedAt = new Date().toISOString();
   state.exitCode = null;
   state.log = [`开始测量：${state.target}`];
-  const env = { ...process.env, FORCE: "1" };
+  const env = { ...process.env, FORCE: "1", LH_WORKER: "1" };
   if (target) env.ONLY = target;
   else delete env.ONLY;
   const child = spawn(process.execPath, [scriptPath], {

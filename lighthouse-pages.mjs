@@ -245,10 +245,10 @@ async function clearHttpCache(page) {
   }
 }
 
-function withTimeout(promise, ms) {
+function withTimeout(promise, ms, label = "lighthouse") {
   let timer;
   const timeout = new Promise((_, reject) => {
-    timer = setTimeout(() => reject(new Error(`lighthouse timeout ${ms}ms`)), ms);
+    timer = setTimeout(() => reject(new Error(`${label} timeout ${ms}ms`)), ms);
   });
   return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
 }
@@ -372,22 +372,28 @@ async function runBatch() {
 }
 
 async function runWorkerMain() {
+  process.stdout._handle?.setBlocking?.(true);
+  console.log(`worker start ${selected.map(([name]) => name).join(",")}`);
   mkdirSync(REPORT_DIR, { recursive: true });
   mkdirSync(PROFILE_DIR, { recursive: true });
 
-  const chrome = await launchChrome({
+  console.log("launching chrome");
+  const chrome = await withTimeout(launchChrome({
     chromePath: await chromeExecutable(),
     userDataDir: PROFILE_DIR,
     port: 9333,
     chromeFlags: chromeFlags(),
-  });
+    maxConnectionRetries: 40,
+  }), 60000, "启动 Chrome");
+  console.log(`chrome ready port ${chrome.port}`);
 
   let browser;
   try {
-    browser = await chromium.connectOverCDP(`http://127.0.0.1:${chrome.port}`);
+    browser = await chromium.connectOverCDP(`http://127.0.0.1:${chrome.port}`, { timeout: 20000 });
     const context = browser.contexts()[0];
     const page = context.pages()[0] || (await context.newPage());
     await page.setViewportSize({ width: 1350, height: 940 });
+    console.log("opening page to close dialogs");
     await ensureTermsClosed(page);
     await ensurePopupsClosed(page);
     await browser.close();
