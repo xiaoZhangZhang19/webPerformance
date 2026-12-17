@@ -102,6 +102,81 @@
     const stopButton = document.querySelector("#stop");
     let running = false;
     let followingRun = false;
+    let keptFinish = false;
+    let shownReports = [];
+    const memoryReports = new Map();
+    let dbPromise;
+
+    function openDb() {
+      if (dbPromise) return dbPromise;
+      dbPromise = new Promise((resolve, reject) => {
+        const request = indexedDB.open("cetus-lighthouse", 1);
+        request.onupgradeneeded = () => request.result.createObjectStore("reports");
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+      });
+      return dbPromise;
+    }
+
+    async function saveReport(report) {
+      memoryReports.set(report.fileName, report);
+      try {
+        const database = await openDb();
+        await new Promise((resolve, reject) => {
+          const tx = database.transaction("reports", "readwrite");
+          tx.objectStore("reports").put(report, report.fileName);
+          tx.oncomplete = resolve;
+          tx.onerror = () => reject(tx.error);
+        });
+      } catch {}
+    }
+
+    async function localReports() {
+      const saved = new Map(memoryReports);
+      try {
+        const database = await openDb();
+        const rows = await new Promise((resolve, reject) => {
+          const request = database.transaction("reports", "readonly").objectStore("reports").getAll();
+          request.onsuccess = () => resolve(request.result || []);
+          request.onerror = () => reject(request.error);
+        });
+        for (const row of rows) saved.set(row.fileName, row);
+      } catch {}
+      for (const [fileName, report] of memoryReports) saved.set(fileName, report);
+      return saved;
+    }
+
+    function preferLocal(page, saved) {
+      if (!saved?.html) return page;
+      const serverTime = Date.parse(page.fetchTime || "") || 0;
+      const localTime = Date.parse(saved.fetchTime || "") || 0;
+      if (serverTime > localTime) return page;
+      return {
+        ...page,
+        url: saved.url || page.url,
+        score: saved.score,
+        lcp: saved.lcp,
+        fetchTime: saved.fetchTime,
+        ready: true,
+        local: true,
+        html: saved.html,
+      };
+    }
+
+    function useHtml(fileName, download) {
+      const report = shownReports.find((item) => item.fileName === fileName);
+      if (!report?.html) return;
+      const url = URL.createObjectURL(new Blob([report.html], { type: "text/html" }));
+      if (download) {
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = fileName;
+        link.click();
+      } else {
+        window.open(url, "_blank");
+      }
+      setTimeout(() => URL.revokeObjectURL(url), 30000);
+    }
 
     function escapeHtml(value) {
       return String(value)
@@ -119,8 +194,12 @@
     }
 
     function render(pages) {
+      shownReports = pages;
       reportsEl.innerHTML = pages.map((page) => {
-        const view = page.ready
+        const view = page.local
+          ? `<button type="button" class="button primary" data-view="${escapeHtml(page.fileName)}">查看报告</button>
+             <button type="button" class="button" data-download="${escapeHtml(page.fileName)}">下载 HTML</button>`
+          : page.ready
           ? `<a class="button primary" href="/reports/${encodeURIComponent(page.fileName)}" target="_blank">查看报告</a>
              <a class="button" href="/reports/${encodeURIComponent(page.fileName)}?download=1">下载 HTML</a>`
           : `<span class="button disabled">查看报告</span><span class="button disabled">下载 HTML</span>`;
@@ -145,11 +224,14 @@
     async function loadReports() {
       const response = await fetch("/api/reports");
       const data = await response.json();
-      render(data.pages);
+      const saved = await localReports();
+      render(data.pages.map((page) => preferLocal(page, saved.get(page.fileName))));
     }
 
     function applyStatus(data) {
       running = data.running;
+      if (data.running) keptFinish = false;
+      else if (data.exitCode != null) keptFinish = true;
       runAllButton.disabled = running;
       stopButton.hidden = !running;
       for (const button of reportsEl.querySelectorAll("[data-run]")) button.disabled = running;
@@ -171,9 +253,24 @@
       if (followingRun) return;
       const response = await fetch("/api/status");
       const data = await response.json();
+      if (!data.running && data.exitCode == null && keptFinish) {
+        running = false;
+        runAllButton.disabled = false;
+        stopButton.hidden = true;
+        for (const button of reportsEl.querySelectorAll("[data-run]")) button.disabled = false;
+        return;
+      }
       const wasRunning = running;
       applyStatus(data);
       if (wasRunning && !data.running) await loadReports();
+    }
+
+    async function takeLine(line) {
+      const data = JSON.parse(line);
+      applyStatus(data);
+      if (!data.report?.html) return;
+      await saveReport(data.report);
+      await loadReports();
     }
 
     async function run(name) {
@@ -198,21 +295,20 @@
         let buffer = "";
         while (true) {
           const { value, done } = await reader.read();
-          if (done) break;
-          buffer += decoder.decode(value, { stream: true });
+          if (value) buffer += decoder.decode(value, { stream: true });
+          if (done) buffer += decoder.decode();
           const lines = buffer.split("\n");
-          buffer = lines.pop() || "";
+          buffer = done ? "" : lines.pop() || "";
           for (const line of lines) {
             if (!line.trim()) continue;
-            applyStatus(JSON.parse(line));
+            await takeLine(line);
           }
+          if (done) break;
         }
-        if (buffer.trim()) applyStatus(JSON.parse(buffer));
       } catch (error) {
         statusEl.textContent = error.message || "测量请求中断";
       } finally {
         followingRun = false;
-        await refreshStatus();
         await loadReports();
       }
     }
@@ -225,6 +321,16 @@
       await refreshStatus();
     });
     reportsEl.addEventListener("click", (event) => {
+      const view = event.target.closest("[data-view]");
+      if (view) {
+        useHtml(view.dataset.view, false);
+        return;
+      }
+      const download = event.target.closest("[data-download]");
+      if (download) {
+        useHtml(download.dataset.download, true);
+        return;
+      }
       const button = event.target.closest("[data-run]");
       if (!button || button.disabled) return;
       run(button.dataset.run);

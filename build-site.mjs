@@ -58,6 +58,14 @@ function extractLighthouse(html) {
   return null;
 }
 
+export function readReport(fileName) {
+  const page = pages.find((item) => item.fileName === fileName);
+  const source = resolveReport(fileName);
+  if (!page || !source) return null;
+  const html = readFileSync(source, "utf8");
+  return { ...page, ready: true, ...summaryFor(fileName), html };
+}
+
 function summaryFor(fileName) {
   const source = resolveReport(fileName);
   if (!source) return { fileName };

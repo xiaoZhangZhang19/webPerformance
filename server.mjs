@@ -3,7 +3,7 @@ import { createServer } from "node:http";
 import { spawn } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { listReports, pages, resolveReport } from "./build-site.mjs";
+import { listReports, pages, readReport, resolveReport } from "./build-site.mjs";
 
 const port = Number(process.env.PORT || 4173);
 const scriptPath = fileURLToPath(new URL("./worker-boot.mjs", import.meta.url));
@@ -74,13 +74,25 @@ function startRun(target, response) {
     "cache-control": "no-cache, no-transform",
     "x-accel-buffering": "no",
   });
-  const send = () => {
+  const send = (extra) => {
     if (response.writableEnded || response.destroyed) return;
-    response.write(`${JSON.stringify(status())}\n`);
+    response.write(`${JSON.stringify({ ...status(), ...extra })}\n`);
+  };
+  const sentReports = new Set();
+  const emitReport = (line) => {
+    const match = /^(.+)\tscore \d+\tLCP /.exec(line);
+    if (!match) return;
+    const page = pages.find((item) => item.name === match[1]);
+    if (!page || sentReports.has(page.fileName)) return;
+    const report = readReport(page.fileName);
+    if (!report?.html) return;
+    sentReports.add(page.fileName);
+    send({ report });
   };
   pushLog("测量进程已启动，正在加载 Lighthouse");
   send();
   let childSpoke = false;
+  let pending = "";
   const slowTimer = setTimeout(() => {
     if (childSpoke) return;
     pushLog("依赖加载超过 20 秒，仍在继续");
@@ -88,11 +100,20 @@ function startRun(target, response) {
   }, 20000);
   const onData = (chunk) => {
     childSpoke = true;
-    pushLog(chunk);
+    pending += chunk.toString();
+    const lines = pending.split(/\r?\n/);
+    pending = lines.pop() || "";
+    if (!lines.length) return;
+    pushLog(lines.join("\n"));
     send();
+    for (const line of lines) emitReport(line);
   };
   child.stdout.on("data", onData);
-  child.stderr.on("data", onData);
+  child.stderr.on("data", (chunk) => {
+    childSpoke = true;
+    pushLog(chunk);
+    send();
+  });
   child.on("error", (error) => {
     pushLog(error.message);
     send();
@@ -105,6 +126,12 @@ function startRun(target, response) {
     state.running = false;
     state.exitCode = code ?? 1;
     state.child = null;
+    if (pending.trim()) {
+      pushLog(pending);
+      emitReport(pending);
+      pending = "";
+    }
+    for (const line of state.log) emitReport(line);
     pushLog(code === 0 ? "测量结束" : `测量结束，退出码 ${code ?? 1}`);
     send();
     if (!response.writableEnded) response.end();
