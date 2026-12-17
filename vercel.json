@@ -1,0 +1,5 @@
+{
+  "buildCommand": "node build-site.mjs",
+  "installCommand": "PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm install",
+  "outputDirectory": "public"
+}

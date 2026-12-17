@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Cetus 性能测试报告</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #101114;
+      --card: #1b1d22;
+      --line: #2d3138;
+      --text: #f2f4f7;
+      --muted: #a7adb8;
+      --accent: #8fd0ff;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Segoe UI", "PingFang SC", "Noto Sans SC", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+    header, main { width: min(1080px, calc(100% - 32px)); margin: 0 auto; }
+    header { padding: 40px 0 8px; }
+    h1 { margin: 0 0 8px; font-size: 28px; font-weight: 650; }
+    .lead, .meta, .url, .muted { color: var(--muted); }
+    .lead { margin: 0; line-height: 1.6; }
+    .meta { margin: 12px 0 0; }
+    main { display: grid; gap: 12px; padding: 24px 0 48px; }
+    .card {
+      display: grid;
+      grid-template-columns: minmax(180px, 1.2fr) minmax(220px, 1fr) auto;
+      gap: 20px;
+      align-items: center;
+      padding: 18px 20px;
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+    }
+    .card h2 { margin: 0 0 6px; font-size: 18px; }
+    .url { margin: 0; font-size: 13px; word-break: break-all; }
+    dl { display: flex; gap: 18px; margin: 0; }
+    dl div { min-width: 72px; }
+    dt { color: var(--muted); font-size: 12px; }
+    dd { margin: 4px 0 0; font-size: 20px; font-variant-numeric: tabular-nums; }
+    .actions { display: flex; gap: 8px; }
+    a {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 36px;
+      padding: 0 14px;
+      border-radius: 8px;
+      border: 1px solid var(--line);
+      color: var(--text);
+      text-decoration: none;
+      background: transparent;
+    }
+    a.primary { background: var(--accent); color: #10202b; border-color: transparent; font-weight: 650; }
+    .missing { grid-template-columns: 1fr auto; }
+    @media (max-width: 800px) {
+      .card, .missing { grid-template-columns: 1fr; }
+      .actions { flex-wrap: wrap; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Cetus 性能测试报告</h1>
+    <p class="lead">这里是本机网络下生成的 Lighthouse 桌面版原生报告。查看打开完整报告，下载保存 HTML 文件。</p>
+    {{author}}
+    <p class="meta">页面生成时间：{{generated}}</p>
+  </header>
+  <main>
+    {{reports}}
+  </main>
+</body>
+</html>

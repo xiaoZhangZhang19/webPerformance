@@ -1,0 +1,5 @@
+node_modules
+results/lighthouse-profile
+results/terms-state.json
+results/page-load.json
+.git

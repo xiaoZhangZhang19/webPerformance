@@ -1,0 +1,6 @@
+node_modules
+results/lighthouse-profile
+results/terms-state.json
+.vercel
+public/index.html
+public/reports
