@@ -49,7 +49,18 @@
       font: inherit;
       cursor: pointer;
     }
-    button:disabled, a.disabled { opacity: 0.45; cursor: not-allowed; }
+    button:disabled, a.disabled { opacity: 0.38; color: var(--muted); cursor: not-allowed; }
+    button.loading:disabled { opacity: 1; color: var(--text); cursor: progress; }
+    .spinner {
+      width: 12px;
+      height: 12px;
+      margin-right: 8px;
+      border: 2px solid var(--line);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
     button.primary, a.button.primary { background: var(--accent); color: #10202b; border-color: transparent; font-weight: 650; }
     .danger { color: var(--danger); }
     main { display: grid; gap: 12px; padding: 20px 0 48px; }
@@ -113,6 +124,7 @@
     const runAllButton = document.querySelector("#run-all");
     const stopButton = document.querySelector("#stop");
     let running = false;
+    let runningName = "";
     let logOpen = false;
     let followingRun = false;
     let keptFinish = false;
@@ -263,6 +275,31 @@
       return [page, detail].filter(Boolean).join(" · ");
     }
 
+    function activeRunName(log, target) {
+      if (target && target !== "全部页面") return target;
+      const page = progressText(log || []).split(" · ")[0];
+      return shownReports.some((item) => item.name === page) ? page : "";
+    }
+
+    function runButton(name) {
+      const active = running && runningName === name;
+      if (active) {
+        return `<button type="button" class="loading" data-run="${escapeHtml(name)}" disabled><span class="spinner" aria-hidden="true"></span>加载中</button>`;
+      }
+      return `<button type="button" data-run="${escapeHtml(name)}" ${running ? "disabled" : ""}>跑这一页</button>`;
+    }
+
+    function syncRunButtons() {
+      for (const button of reportsEl.querySelectorAll("[data-run]")) {
+        const active = running && button.dataset.run === runningName;
+        button.disabled = running;
+        button.classList.toggle("loading", active);
+        button.innerHTML = active
+          ? `<span class="spinner" aria-hidden="true"></span>加载中`
+          : "跑这一页";
+      }
+    }
+
     function render(pages) {
       shownReports = pages;
       reportsEl.innerHTML = pages.map((page) => {
@@ -284,7 +321,7 @@
             <div><dt>测量时间</dt><dd>${page.ready ? formatTime(page.fetchTime) : "尚未生成"}</dd></div>
           </dl>
           <div class="actions">
-            <button type="button" data-run="${escapeHtml(page.name)}" ${running ? "disabled" : ""}>跑这一页</button>
+            ${runButton(page.name)}
             ${view}
           </div>
         </article>`;
@@ -300,11 +337,12 @@
 
     function applyStatus(data) {
       running = data.running;
+      runningName = running ? activeRunName(data.log, data.target) : "";
       if (data.running) keptFinish = false;
       else if (data.exitCode != null) keptFinish = true;
       runAllButton.disabled = running;
       stopButton.hidden = !running;
-      for (const button of reportsEl.querySelectorAll("[data-run]")) button.disabled = running;
+      syncRunButtons();
       const progress = progressText(data.log);
       if (running) {
         statusEl.textContent = progress ? `正在测 ${progress}` : `正在测 ${data.target}`;
@@ -327,9 +365,10 @@
       const data = await response.json();
       if (!data.running && data.exitCode == null && keptFinish) {
         running = false;
+        runningName = "";
         runAllButton.disabled = false;
         stopButton.hidden = true;
-        for (const button of reportsEl.querySelectorAll("[data-run]")) button.disabled = false;
+        syncRunButtons();
         return;
       }
       const wasRunning = running;
@@ -358,8 +397,10 @@
     async function run(name) {
       followingRun = true;
       running = true;
+      runningName = name;
       runAllButton.disabled = true;
       stopButton.hidden = false;
+      syncRunButtons();
       statusEl.textContent = name ? `正在测 ${name}` : "正在测全部页面";
       try {
         const response = await fetch("/api/run", {
@@ -369,6 +410,11 @@
         });
         if (!response.ok) {
           const data = await response.json();
+          running = false;
+          runningName = "";
+          runAllButton.disabled = false;
+          stopButton.hidden = true;
+          syncRunButtons();
           statusEl.textContent = data.error || "没有开始测量";
           return;
         }
@@ -388,6 +434,11 @@
           if (done) break;
         }
       } catch (error) {
+        running = false;
+        runningName = "";
+        runAllButton.disabled = false;
+        stopButton.hidden = true;
+        syncRunButtons();
         statusEl.textContent = error.message || "测量请求中断";
       } finally {
         followingRun = false;
