@@ -83,7 +83,7 @@
 <body>
   <header>
     <h1>Cetus 性能测试</h1>
-    <p>在这台电脑的网络下测量。全量大约 20 分钟，页面之间会间隔 45 秒。结束后可以查看 Lighthouse 原生报告，或下载 HTML。</p>
+    <p>测量在打开这个页面的机器上执行。单页通常要几分钟，日志会持续更新。全量大约 20 分钟，页面之间间隔 45 秒。Vercel 单次上限 300 秒，全量可能被切断。结束后可以查看 Lighthouse 原生报告，或下载 HTML。</p>
     <div class="toolbar">
       <button id="run-all" class="primary" type="button">跑全部页面</button>
       <button id="stop" class="danger" type="button" hidden>停止</button>
@@ -101,6 +101,7 @@
     const runAllButton = document.querySelector("#run-all");
     const stopButton = document.querySelector("#stop");
     let running = false;
+    let followingRun = false;
 
     function escapeHtml(value) {
       return String(value)
@@ -167,6 +168,7 @@
     }
 
     async function refreshStatus() {
+      if (followingRun) return;
       const response = await fetch("/api/status");
       const data = await response.json();
       const wasRunning = running;
@@ -175,17 +177,44 @@
     }
 
     async function run(name) {
-      const response = await fetch("/api/run", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify(name ? { name } : {}),
-      });
-      const data = await response.json();
-      if (!response.ok) {
-        statusEl.textContent = data.error || "没有开始测量";
-        return;
+      followingRun = true;
+      running = true;
+      runAllButton.disabled = true;
+      stopButton.hidden = false;
+      statusEl.textContent = `正在开始：${name || "全部页面"}`;
+      try {
+        const response = await fetch("/api/run", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify(name ? { name } : {}),
+        });
+        if (!response.ok) {
+          const data = await response.json();
+          statusEl.textContent = data.error || "没有开始测量";
+          return;
+        }
+        const reader = response.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = "";
+        while (true) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+          const lines = buffer.split("\n");
+          buffer = lines.pop() || "";
+          for (const line of lines) {
+            if (!line.trim()) continue;
+            applyStatus(JSON.parse(line));
+          }
+        }
+        if (buffer.trim()) applyStatus(JSON.parse(buffer));
+      } catch (error) {
+        statusEl.textContent = error.message || "测量请求中断";
+      } finally {
+        followingRun = false;
+        await refreshStatus();
+        await loadReports();
       }
-      applyStatus(data);
     }
 
     runAllButton.addEventListener("click", () => run(""));

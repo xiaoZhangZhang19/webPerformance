@@ -312,7 +312,10 @@ async function chromeExecutable() {
   if (process.env.CHROME_PATH) return process.env.CHROME_PATH;
   if (onVercel) {
     chromiumPack.setGraphicsMode = false;
-    return chromiumPack.executablePath();
+    console.log("extracting chromium");
+    const executable = await chromiumPack.executablePath();
+    console.log(`chromium ready ${executable}`);
+    return executable;
   }
   return localChrome;
 }

@@ -4,7 +4,7 @@
   "functions": {
     "server.mjs": {
       "maxDuration": 300,
-      "includeFiles": "{lighthouse-pages.mjs,site/app.html,results/lighthouse/**,node_modules/@sparticuz/chromium/**}"
+      "includeFiles": "{worker-boot.mjs,lighthouse-pages.mjs,site/app.html,results/lighthouse/**,node_modules/@sparticuz/chromium/**}"
     }
   }
 }

@@ -73,6 +73,6 @@ ONLY="Swap,Margin" FORCE=1 npm run lighthouse
 
 代码推到 GitHub 后，在 Vercel 里导入这个仓库。框架选 Other，Build Command 用 `node build-site.mjs`，不要另外设置 Output Directory。安装命令保持仓库里的 `vercel.json`。
 
-部署完成后，页面上的 **跑全部页面** 和 **跑这一页** 会在 Vercel 的 Chrome 里测量，网络是 Vercel 的，不是访问者自己的网络。单页一般可以跑完。全部 13 页大约 20 分钟，平台单次运行上限是 300 秒，全量可能被中途切断。要得到自己网络下的结果，仍在本机执行 `npm start`。
+部署完成后，页面上的 **跑全部页面** 和 **跑这一页** 会在 Vercel 的 Chrome 里测量，网络是 Vercel 的，不是访问者自己的网络。浏览器会一直等待这次测量，日志在结束前持续更新。单页一般可以跑完。全部 13 页大约 20 分钟，平台单次运行上限是 300 秒，全量可能被中途切断。要得到自己网络下的结果，仍在本机执行 `npm start`。
 
 新代码需要重新部署后才会生效。`results/lighthouse-profile/` 不会上传。

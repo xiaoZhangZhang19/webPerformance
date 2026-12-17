@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import { listReports, pages, resolveReport } from "./build-site.mjs";
 
 const port = Number(process.env.PORT || 4173);
-const scriptPath = fileURLToPath(new URL("./lighthouse-pages.mjs", import.meta.url));
+const scriptPath = fileURLToPath(new URL("./worker-boot.mjs", import.meta.url));
 const appHtml = readFileSync(fileURLToPath(new URL("./site/app.html", import.meta.url)));
 const names = new Set(pages.map((page) => page.name));
 
@@ -48,7 +48,7 @@ function killJob() {
   }
 }
 
-function startRun(target) {
+function startRun(target, response) {
   if (state.running) {
     const error = new Error("已有测量在进行");
     error.status = 409;
@@ -69,13 +69,49 @@ function startRun(target) {
     stdio: ["ignore", "pipe", "pipe"],
   });
   state.child = child;
-  child.stdout.on("data", pushLog);
-  child.stderr.on("data", pushLog);
-  child.on("exit", (code) => {
+  response.writeHead(200, {
+    "content-type": "application/x-ndjson; charset=utf-8",
+    "cache-control": "no-cache, no-transform",
+    "x-accel-buffering": "no",
+  });
+  const send = () => {
+    if (response.writableEnded || response.destroyed) return;
+    response.write(`${JSON.stringify(status())}\n`);
+  };
+  pushLog("测量进程已启动，正在加载 Lighthouse");
+  send();
+  let childSpoke = false;
+  const slowTimer = setTimeout(() => {
+    if (childSpoke) return;
+    pushLog("依赖加载超过 20 秒，仍在继续");
+    send();
+  }, 20000);
+  const onData = (chunk) => {
+    childSpoke = true;
+    pushLog(chunk);
+    send();
+  };
+  child.stdout.on("data", onData);
+  child.stderr.on("data", onData);
+  child.on("error", (error) => {
+    pushLog(error.message);
+    send();
+  });
+  let finished = false;
+  const finish = (code) => {
+    if (finished) return;
+    finished = true;
+    clearTimeout(slowTimer);
     state.running = false;
     state.exitCode = code ?? 1;
     state.child = null;
     pushLog(code === 0 ? "测量结束" : `测量结束，退出码 ${code ?? 1}`);
+    send();
+    if (!response.writableEnded) response.end();
+  };
+  child.on("exit", (code) => finish(code));
+  response.on("close", () => {
+    if (!finished) killJob();
   });
 }
 
@@ -143,7 +179,10 @@ const server = createServer(async (request, response) => {
   const url = new URL(request.url || "/", `http://127.0.0.1:${port}`);
   try {
     if (request.method === "GET" && url.pathname === "/") {
-      response.writeHead(200, { "content-type": "text/html; charset=utf-8" });
+      response.writeHead(200, {
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+      });
       response.end(appHtml);
       return;
     }
@@ -162,8 +201,7 @@ const server = createServer(async (request, response) => {
         sendJson(response, 400, { error: "未知页面" });
         return;
       }
-      startRun(name);
-      sendJson(response, 202, status());
+      startRun(name, response);
       return;
     }
     if (request.method === "POST" && url.pathname === "/api/stop") {
@@ -182,6 +220,9 @@ const server = createServer(async (request, response) => {
   }
 });
 
+server.requestTimeout = 0;
+server.headersTimeout = 0;
+server.timeout = 0;
 server.listen(port, "127.0.0.1", () => {
   console.log(`report app http://127.0.0.1:${port}`);
 });
