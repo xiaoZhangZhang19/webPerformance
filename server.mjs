@@ -77,20 +77,49 @@ function startRun(target, response) {
     "cache-control": "no-cache, no-transform",
     "x-accel-buffering": "no",
   });
+  let writeChain = Promise.resolve();
   const send = (extra) => {
-    if (response.writableEnded || response.destroyed) return;
-    response.write(`${JSON.stringify({ ...status(), ...extra })}\n`);
+    writeChain = writeChain.then(() => new Promise((resolve) => {
+      if (response.writableEnded || response.destroyed) {
+        resolve();
+        return;
+      }
+      let payload;
+      try {
+        payload = `${JSON.stringify({ ...status(), ...extra })}\n`;
+      } catch (error) {
+        payload = `${JSON.stringify({ ...status(), error: error.message })}\n`;
+      }
+      const ok = response.write(payload);
+      if (ok) resolve();
+      else response.once("drain", resolve);
+    })).catch(() => {});
+    return writeChain;
   };
   const sentReports = new Set();
   const emitReport = (line) => {
-    const match = /^(.+)\tscore \d+\tLCP /.exec(line);
+    const match = /^(.+)\tscore (\d+)\tLCP ([^\t]+)/.exec(line);
     if (!match) return;
     const page = pages.find((item) => item.name === match[1]);
     if (!page || sentReports.has(page.fileName)) return;
-    const report = readReport(page.fileName);
-    if (!report?.html) return;
     sentReports.add(page.fileName);
-    send({ report });
+    let report = null;
+    try {
+      report = readReport(page.fileName);
+    } catch (error) {
+      pushLog(`读取报告失败：${error.message}`);
+    }
+    const update = {
+      name: page.name,
+      fileName: page.fileName,
+      url: report?.url || page.url,
+      score: report?.score ?? Number(match[2]),
+      lcp: report?.lcp || match[3],
+      fetchTime: report?.fetchTime || new Date().toISOString(),
+    };
+    send({ update });
+    if (report?.html) send({ report: { ...update, html: report.html, ready: true } });
+    else pushLog(`${page.name} 的报告文件还没读到`);
   };
   pushLog("测量进程已启动，正在加载 Lighthouse");
   send();
@@ -126,20 +155,22 @@ function startRun(target, response) {
     if (finished) return;
     finished = true;
     clearTimeout(slowTimer);
+    if (pending.trim()) {
+      const line = pending;
+      pending = "";
+      pushLog(line);
+      emitReport(line);
+    }
+    for (const line of state.log) emitReport(line);
     state.running = false;
     state.exitCode = code ?? 1;
     state.child = null;
-    if (pending.trim()) {
-      pushLog(pending);
-      emitReport(pending);
-      pending = "";
-    }
-    for (const line of state.log) emitReport(line);
     pushLog(code === 0 ? "测量结束" : `测量结束，退出码 ${code ?? 1}`);
-    send();
-    if (!response.writableEnded) response.end();
+    send().then(() => {
+      if (!response.writableEnded) response.end();
+    });
   };
-  child.on("exit", (code) => finish(code));
+  child.on("close", (code) => finish(code));
   response.on("close", () => {
     if (!finished) killJob();
   });

@@ -49,7 +49,7 @@
       cursor: pointer;
     }
     button:disabled, a.disabled { opacity: 0.45; cursor: not-allowed; }
-    .primary { background: var(--accent); color: #10202b; border-color: transparent; font-weight: 650; }
+    button.primary, a.button.primary { background: var(--accent); color: #10202b; border-color: transparent; font-weight: 650; }
     .danger { color: var(--danger); }
     main { display: grid; gap: 12px; padding: 20px 0 48px; }
     .card {
@@ -159,20 +159,47 @@
     }
 
     function preferLocal(page, saved) {
-      if (!saved?.html) return page;
+      if (!saved?.fetchTime && !saved?.html) return page;
       const serverTime = Date.parse(page.fetchTime || "") || 0;
       const localTime = Date.parse(saved.fetchTime || "") || 0;
       if (serverTime > localTime) return page;
       return {
         ...page,
         url: saved.url || page.url,
-        score: saved.score,
-        lcp: saved.lcp,
-        fetchTime: saved.fetchTime,
+        score: saved.score ?? page.score,
+        lcp: saved.lcp || page.lcp,
+        fetchTime: saved.fetchTime || page.fetchTime,
         ready: true,
-        local: true,
+        local: Boolean(saved.html),
         html: saved.html,
+        summaryOnly: !saved.html,
       };
+    }
+
+    function applyUpdate(update) {
+      if (!update?.fileName) return null;
+      const current = shownReports.find((item) => item.fileName === update.fileName)
+        || memoryReports.get(update.fileName)
+        || { fileName: update.fileName };
+      const html = update.html || current.html;
+      const next = {
+        ...current,
+        name: update.name || current.name,
+        url: update.url || current.url,
+        score: update.score ?? current.score,
+        lcp: update.lcp || current.lcp,
+        fetchTime: update.fetchTime || current.fetchTime,
+        ready: true,
+        html,
+        local: Boolean(html),
+        summaryOnly: !html,
+      };
+      memoryReports.set(update.fileName, next);
+      if (shownReports.some((item) => item.fileName === update.fileName)) {
+        shownReports = shownReports.map((item) => item.fileName === update.fileName ? next : item);
+      }
+      render(shownReports);
+      return next;
     }
 
     function useHtml(fileName, download) {
@@ -238,10 +265,10 @@
     function render(pages) {
       shownReports = pages;
       reportsEl.innerHTML = pages.map((page) => {
-        const view = page.local
+        const view = page.local && page.html
           ? `<button type="button" class="button primary" data-view="${escapeHtml(page.fileName)}">查看报告</button>
              <button type="button" class="button" data-download="${escapeHtml(page.fileName)}">下载 HTML</button>`
-          : page.ready
+          : page.ready && !page.summaryOnly
           ? `<a class="button primary" href="/reports/${encodeURIComponent(page.fileName)}" target="_blank">查看报告</a>
              <a class="button" href="/reports/${encodeURIComponent(page.fileName)}?download=1">下载 HTML</a>`
           : `<span class="button disabled">查看报告</span><span class="button disabled">下载 HTML</span>`;
@@ -310,11 +337,21 @@
     }
 
     async function takeLine(line) {
-      const data = JSON.parse(line);
+      let data;
+      try {
+        data = JSON.parse(line);
+      } catch {
+        statusEl.textContent = "有一条结果没有传完";
+        return;
+      }
       applyStatus(data);
-      if (!data.report?.html) return;
-      await saveReport(data.report);
-      await loadReports();
+      if (data.update) applyUpdate(data.update);
+      if (!data.report?.html) {
+        if (data.update) await saveReport(memoryReports.get(data.update.fileName));
+        return;
+      }
+      const saved = applyUpdate(data.report);
+      await saveReport(saved);
     }
 
     async function run(name) {
