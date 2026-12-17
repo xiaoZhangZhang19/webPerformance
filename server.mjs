@@ -4,6 +4,9 @@ import { spawn } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { listReports, pages, readReport, resolveReport } from "./build-site.mjs";
+import { traceLighthouseDeps } from "./lighthouse-deps.mjs";
+
+void traceLighthouseDeps;
 
 const port = Number(process.env.PORT || 4173);
 const scriptPath = fileURLToPath(new URL("./worker-boot.mjs", import.meta.url));
