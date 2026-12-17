@@ -4,7 +4,7 @@
   "functions": {
     "server.mjs": {
       "maxDuration": 300,
-      "includeFiles": "{worker-boot.mjs,lighthouse-pages.mjs,lighthouse-deps.mjs,site/app.html,results/lighthouse/**,node_modules/@sparticuz/chromium/**,node_modules/lighthouse/**,node_modules/axe-core/**,node_modules/js-library-detector/**,node_modules/http-link-header/**,node_modules/robots-parser/**,node_modules/csp_evaluator/**,node_modules/lighthouse-stack-packs/**,node_modules/speedline-core/**,node_modules/image-ssim/**,node_modules/jpeg-js/**,node_modules/third-party-web/**,node_modules/@paulirish/trace_engine/**,node_modules/tldts-icann/**,node_modules/tldts-core/**,node_modules/intl-messageformat/**,node_modules/@formatjs/fast-memoize/**,node_modules/@formatjs/icu-messageformat-parser/**,node_modules/@formatjs/icu-skeleton-parser/**,node_modules/debug/**,node_modules/ms/**}"
+      "includeFiles": "{worker-boot.mjs,lighthouse-pages.mjs,lighthouse-deps.mjs,site/app.html,results/lighthouse/**,node_modules/**}"
     }
   }
 }
