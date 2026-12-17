@@ -4,7 +4,7 @@
   "functions": {
     "server.mjs": {
       "maxDuration": 300,
-      "includeFiles": "{worker-boot.mjs,lighthouse-pages.mjs,site/app.html,results/lighthouse/**,node_modules/@sparticuz/chromium/**,node_modules/lighthouse/flow-report/assets/**,node_modules/lighthouse/report/assets/**,node_modules/lighthouse/dist/report/**}"
+      "includeFiles": "{worker-boot.mjs,lighthouse-pages.mjs,site/app.html,results/lighthouse/**,node_modules/@sparticuz/chromium/**,node_modules/lighthouse/**,node_modules/axe-core/axe.min.js,node_modules/js-library-detector/library/**}"
     }
   }
 }
