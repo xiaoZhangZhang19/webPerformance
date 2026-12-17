@@ -11,6 +11,7 @@ void traceLighthouseDeps;
 const port = Number(process.env.PORT || 4173);
 const scriptPath = fileURLToPath(new URL("./worker-boot.mjs", import.meta.url));
 const appHtml = readFileSync(fileURLToPath(new URL("./site/app.html", import.meta.url)));
+const faviconPath = fileURLToPath(new URL("./site/favicon.ico", import.meta.url));
 const names = new Set(pages.map((page) => page.name));
 
 const state = {
@@ -245,6 +246,16 @@ const server = createServer(async (request, response) => {
         "cache-control": "no-store",
       });
       response.end(appHtml);
+      return;
+    }
+    if ((request.method === "GET" || request.method === "HEAD") && url.pathname === "/favicon.ico") {
+      response.writeHead(200, {
+        "content-type": "image/x-icon",
+        "content-length": statSync(faviconPath).size,
+        "cache-control": "public, max-age=86400",
+      });
+      if (request.method === "HEAD") response.end();
+      else createReadStream(faviconPath).pipe(response);
       return;
     }
     if (request.method === "GET" && url.pathname === "/api/reports") {

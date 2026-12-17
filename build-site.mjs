@@ -151,6 +151,8 @@ const html = template
   .replaceAll("{{generated}}", new Date().toLocaleString("zh-CN", { hour12: false }))
   .replaceAll("{{reports}}", reports.map(card).join("\n"));
 writeFileSync(path.join(outputDir, "index.html"), html);
+const faviconPath = path.resolve("site/favicon.ico");
+if (existsSync(faviconPath)) cpSync(faviconPath, path.join(outputDir, "favicon.ico"));
 console.log(`site ready: ${reports.filter((page) => page.ready).length}/${reports.length} reports`);
 }
 

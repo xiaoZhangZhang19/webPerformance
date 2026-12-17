@@ -4,7 +4,7 @@
   "functions": {
     "server.mjs": {
       "maxDuration": 300,
-      "includeFiles": "{worker-boot.mjs,lighthouse-pages.mjs,lighthouse-deps.mjs,site/app.html,results/lighthouse/**,node_modules/**}"
+      "includeFiles": "{worker-boot.mjs,lighthouse-pages.mjs,lighthouse-deps.mjs,site/app.html,site/favicon.ico,results/lighthouse/**,node_modules/**}"
     }
   }
 }
