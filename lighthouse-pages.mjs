@@ -5,9 +5,12 @@ import desktopConfig from "lighthouse/core/config/desktop-config.js";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { execFileSync, spawn } from "node:child_process";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
+import chromiumPack from "@sparticuz/chromium";
 
-const executablePath =
-  process.env.CHROME_PATH ||
+const scriptPath = fileURLToPath(new URL("./lighthouse-pages.mjs", import.meta.url));
+const onVercel = Boolean(process.env.VERCEL);
+const localChrome =
   "/Users/xiaojian/Library/Caches/ms-playwright/chromium-1223/chrome-mac-arm64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing";
 
 const pages = [
@@ -39,8 +42,8 @@ const AUDIT_TIMEOUT_MS = Number(process.env.AUDIT_TIMEOUT_MS || 180000);
 const WORKER_TRIES = Number(process.env.WORKER_TRIES || 2);
 const BACKOFF_MS = [30000, 60000, 120000];
 const TERMS_STATE = "results/terms-state.json";
-const REPORT_DIR = "results/lighthouse";
-const PROFILE_DIR = path.resolve("results/lighthouse-profile");
+const REPORT_DIR = onVercel ? "/tmp/lighthouse-reports" : "results/lighthouse";
+const PROFILE_DIR = onVercel ? "/tmp/lighthouse-profile" : path.resolve("results/lighthouse-profile");
 
 const config = {
   extends: desktopConfig.extends,
@@ -305,10 +308,24 @@ function killProfileChrome() {
   } catch {}
 }
 
+async function chromeExecutable() {
+  if (process.env.CHROME_PATH) return process.env.CHROME_PATH;
+  if (onVercel) {
+    chromiumPack.setGraphicsMode = false;
+    return chromiumPack.executablePath();
+  }
+  return localChrome;
+}
+
+function chromeFlags() {
+  if (!onVercel) return ["--headless=new", "--disable-gpu", "--no-first-run", "--no-default-browser-check"];
+  return [...chromiumPack.args, "--no-first-run", "--no-default-browser-check"];
+}
+
 function runWorker(name) {
   return new Promise((resolve) => {
-    const child = spawn(process.execPath, ["lighthouse-pages.mjs"], {
-      cwd: process.cwd(),
+    const child = spawn(process.execPath, [scriptPath], {
+      cwd: path.dirname(scriptPath),
       env: { ...process.env, ONLY: name, LH_WORKER: "1" },
       stdio: "inherit",
     });
@@ -359,10 +376,10 @@ async function runWorkerMain() {
   mkdirSync(PROFILE_DIR, { recursive: true });
 
   const chrome = await launchChrome({
-    chromePath: executablePath,
+    chromePath: await chromeExecutable(),
     userDataDir: PROFILE_DIR,
     port: 9333,
-    chromeFlags: ["--headless=new", "--disable-gpu", "--no-first-run", "--no-default-browser-check"],
+    chromeFlags: chromeFlags(),
   });
 
   let browser;

@@ -1,5 +1,10 @@
 {
   "buildCommand": "node build-site.mjs",
   "installCommand": "PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm install",
-  "outputDirectory": "public"
+  "functions": {
+    "server.mjs": {
+      "maxDuration": 300,
+      "includeFiles": "{lighthouse-pages.mjs,site/app.html,results/lighthouse/**,node_modules/@sparticuz/chromium/**}"
+    }
+  }
 }

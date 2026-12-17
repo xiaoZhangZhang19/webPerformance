@@ -19,6 +19,16 @@ export const pages = [
 ];
 
 const sourceDir = path.resolve("results/lighthouse");
+const runtimeDir = "/tmp/lighthouse-reports";
+
+export function resolveReport(fileName) {
+  if (process.env.VERCEL) {
+    const fresh = path.join(runtimeDir, fileName);
+    if (existsSync(fresh)) return fresh;
+  }
+  const bundled = path.join(sourceDir, fileName);
+  return existsSync(bundled) ? bundled : null;
+}
 const outputDir = path.resolve("public");
 const reportDir = path.join(outputDir, "reports");
 const templatePath = path.resolve("site/index.template.html");
@@ -49,7 +59,8 @@ function extractLighthouse(html) {
 }
 
 function summaryFor(fileName) {
-  const source = path.join(sourceDir, fileName);
+  const source = resolveReport(fileName);
+  if (!source) return { fileName };
   const html = readFileSync(source, "utf8");
   const lhr = extractLighthouse(html);
   if (!lhr) return { fileName };
@@ -108,7 +119,9 @@ export function listReports() {
       : [],
   );
   return pages.map((page) => {
-    if (!available.has(page.fileName)) return { ...page, ready: false, score: null, lcp: "", fetchTime: "" };
+    if (!available.has(page.fileName) && !resolveReport(page.fileName)) {
+      return { ...page, ready: false, score: null, lcp: "", fetchTime: "" };
+    }
     return { ...page, ready: true, ...summaryFor(page.fileName) };
   });
 }

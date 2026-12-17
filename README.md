@@ -71,22 +71,8 @@ ONLY="Swap,Margin" FORCE=1 npm run lighthouse
 
 ## 部署到 Vercel
 
-先完成本机测量，确认 `results/lighthouse/` 里已有 HTML，再在项目目录执行：
+代码推到 GitHub 后，在 Vercel 里导入这个仓库。框架选 Other，Build Command 用 `node build-site.mjs`，不要另外设置 Output Directory。安装命令保持仓库里的 `vercel.json`。
 
-```bash
-npm i -g vercel
-vercel login
-vercel --prod
-```
+部署完成后，页面上的 **跑全部页面** 和 **跑这一页** 会在 Vercel 的 Chrome 里测量，网络是 Vercel 的，不是访问者自己的网络。单页一般可以跑完。全部 13 页大约 20 分钟，平台单次运行上限是 300 秒，全量可能被中途切断。要得到自己网络下的结果，仍在本机执行 `npm start`。
 
-第一次执行时，目录选当前项目，其余设置保持默认。构建会执行 `node build-site.mjs`，发布目录是 `public`。终端给出的网址可以查看和下载这些报告。
-
-测出新结果后，再执行一次 `vercel --prod`。同事要发布自己的结果，在自己的电脑上测完后同样执行 `vercel --prod`，各自使用自己的 Vercel 项目。
-
-可选：页面上显示测量人。
-
-```bash
-REPORT_AUTHOR=你的名字 vercel --prod
-```
-
-`results/lighthouse-profile/` 是测量用的浏览器配置，里面有本机登录态，不会上传。
+新代码需要重新部署后才会生效。`results/lighthouse-profile/` 不会上传。

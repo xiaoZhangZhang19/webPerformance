@@ -1,12 +1,13 @@
-import { createReadStream, existsSync, readFileSync, statSync } from "node:fs";
+import { createReadStream, readFileSync, statSync } from "node:fs";
 import { createServer } from "node:http";
 import { spawn } from "node:child_process";
 import path from "node:path";
-import { listReports, pages } from "./build-site.mjs";
+import { fileURLToPath } from "node:url";
+import { listReports, pages, resolveReport } from "./build-site.mjs";
 
 const port = Number(process.env.PORT || 4173);
-const reportDir = path.resolve("results/lighthouse");
-const appHtml = readFileSync(path.resolve("site/app.html"));
+const scriptPath = fileURLToPath(new URL("./lighthouse-pages.mjs", import.meta.url));
+const appHtml = readFileSync(fileURLToPath(new URL("./site/app.html", import.meta.url)));
 const names = new Set(pages.map((page) => page.name));
 
 const state = {
@@ -61,8 +62,8 @@ function startRun(target) {
   const env = { ...process.env, FORCE: "1" };
   if (target) env.ONLY = target;
   else delete env.ONLY;
-  const child = spawn(process.execPath, ["lighthouse-pages.mjs"], {
-    cwd: process.cwd(),
+  const child = spawn(process.execPath, [scriptPath], {
+    cwd: path.dirname(scriptPath),
     env,
     detached: true,
     stdio: ["ignore", "pipe", "pipe"],
@@ -122,8 +123,8 @@ function sendReport(response, fileName, download) {
     response.end("not found");
     return;
   }
-  const filePath = path.join(reportDir, page.fileName);
-  if (!existsSync(filePath)) {
+  const filePath = resolveReport(page.fileName);
+  if (!filePath) {
     response.writeHead(404);
     response.end("report not ready");
     return;
